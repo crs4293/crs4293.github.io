@@ -38,7 +38,6 @@ architecture Behavioral of tbLayerController is
 signal clk : std_logic := '0';
 signal rst : std_logic := '1';
 signal start : std_logic := '0';
-signal numLayers : unsigned(3 downto 0) := to_unsigned(5, 4);
 signal desc : DescArray := (others => (others => '0'));
 signal codebook : CodebookArray := (others => (others => '0'));
 
@@ -92,7 +91,6 @@ port map(
     clk => clk,
     rst => rst,
     start => start,
-    numLayers => numLayers,
     desc => desc,
     codebook => codebook,
     layerType => layerType,

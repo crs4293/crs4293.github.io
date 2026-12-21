@@ -7,9 +7,9 @@ A convolutional neural network that recognises handwritten digits, running in th
 | | |
 |---|---|
 | **Accuracy** | 98.06% on the 10,000 MNIST test images (integer hardware model; the float model gets 98.49%) |
-| **Speed** | 43,990 clock cycles per image, which is **0.44 ms at 100 MHz** |
-| **Timing** | Meets 100 MHz: worst setup slack +0.190 ns, worst hold slack +0.034 ns |
-| **Size** | 4,846 LUTs (27.5%), 6,207 flip-flops (17.6%), 50 BRAM tiles (83%), 19 DSPs (24%) |
+| **Speed** | 31,127 clock cycles per image, which is **0.16 ms at 200 MHz** |
+| **Timing** | Meets 200 MHz: worst setup slack +0.025 ns, worst hold slack +0.023 ns |
+| **Size** | 5,708 LUTs (32.4%), 8,957 flip-flops (25.4%), 50 BRAM tiles (83%), 16 DSPs (20%) |
 | **Weights** | 5,224 weights stored as 4-bit codebook indices (about 21 kbit instead of 84 kbit) |
 | **Verification** | GHDL testbenches for every key block, plus a full-system test where all 10 logits match the Python model exactly on 5 test images |
 
@@ -67,7 +67,7 @@ Compression pipeline (`python/mnistCompress.py`): train in float, prune 25/60/80
 
 ```mermaid
 flowchart TB
-    LC["LayerController<br/>reads one descriptor per layer,<br/>computes sizes, starts the block"]
+    LC["LayerController<br/>steps through the fixed layer table,<br/>starts each block"]
     LC --> CONV["ConvLayer<br/>3x3 convolution"]
     LC --> POOL["PoolLayer<br/>2x2 max pool"]
     LC --> DENSE["DenseLayer<br/>fully connected"]
@@ -77,7 +77,8 @@ flowchart TB
     CONV & POOL & DENSE <--> BUF[("Feature map buffers A and B<br/>ping-pong between layers")]
 ```
 
-* **One engine for every layer.** Each layer is a descriptor: type, input size, channels, shift, ReLU flag, and weight/bias start address. The `LayerController` loads it, works out the output size, and starts the right block. Layers ping-pong between buffers A and B.
+* **Fixed network shape.** The layer sizes are constants in `CnnPkg.vhd` (conv 8, pool, conv 16, pool, dense 400 to 10), so the `LayerController` does not compute them at run time. The descriptors the ARM sends only supply each layer's shift, ReLU flag and weight/bias start address. Retraining the same shape needs no new bitstream. Layers ping-pong between buffers A and B.
+* **Deep pipelines.** Every memory read goes through registers on both sides of the block RAM, and the MAC array has a 7-stage pipeline. Conv results are written while the next pixel is already computing, and the pool streams one read per clock. That is what lets it close timing at 200 MHz.
 * **16 parallel lanes.** Each clock, one activation is read and multiplied by 16 weights at once (16 DSP slices). In a conv layer the lanes are output channels; in the dense layer they are neurons, so all 10 outputs run in parallel.
 * **k-means weights in hardware.** The weight RAM stores 4-bit indices, 16 per 64-bit word. Each lane looks up its index in the layer's 16-entry codebook before multiplying.
 
@@ -95,17 +96,17 @@ The raw button bounces 8 times on press and 8 on release. The counter only reach
 ![debounce waveform](docs/waves/debounce.svg)
 
 ### MacArray: 16 multiply-accumulate lanes
-Load the biases, then stream 3 activations through. `dataValid` and `productValid` show the two pipeline stages (codebook lookup and multiply, then accumulate). Every lane ends at bias + (2 + 3 - 1) x weight.
+Load the biases, then stream 3 activations through. `dataValid` and `productValid` mark the start and end of the pipeline (codebook lookup, multiply, register, accumulate). Every lane ends at bias + (2 + 3 - 1) x weight.
 
 ![MacArray waveform](docs/waves/macArray.svg)
 
 ### PoolLayer: 2x2 max pooling
-The FSM goes `PoolStart` → `PoolRead` (4 taps) → `PoolWrite` for each output. Watch `largest` climb to 5 for the first window and 8 for the second. The test pools two 4x4 channels and checks all 8 outputs.
+The FSM stays in `PoolRead` and streams one read per clock. The 4 taps of each window arrive back to back through the read pipeline, `largest` keeps the maximum, and an output is written every 4 clocks: 5, 8, -1, 12. The test pools two 4x4 channels and checks all 8 outputs.
 
 ![PoolLayer waveform](docs/waves/poolLayer.svg)
 
 ### LayerController: running the whole network
-With dummy layer blocks that finish after a few cycles, you can see the controller step through all 5 layers. It computes each output size (26, 13, 11, 5, 1), starts the right block, swaps buffers (`srcIsA`), and finishes with the argmax.
+With dummy layer blocks that finish after a few cycles, you can see the controller step through all 5 layers. It loads each layer's size from the fixed table (26, 13, 11, 5, 1), starts the right block, waits in `Flush` for the pipeline to empty, swaps buffers (`srcIsA`), and finishes with the argmax.
 
 ![LayerController waveform](docs/waves/layerController.svg)
 
@@ -115,7 +116,7 @@ Walks the 10 logits, keeping the best so far. The test also covers all-negative 
 ![ArgMax waveform](docs/waves/argMax.svg)
 
 ### Full system: one image through the real design
-`tbCnn` drives the AXI port exactly like the ARM does: it loads the weights, loads test image 0 (a 7) and writes CTRL = 1. After 43,990 clocks `done` rises, `pred` = 7, and all 10 logits match the Python integer model. The second picture zooms in on the first output pixels of conv1.
+`tbCnn` drives the AXI port exactly like the ARM does: it loads the weights, loads test image 0 (a 7) and writes CTRL = 1. After 31,127 clocks `done` rises, `pred` = 7, and all 10 logits match the Python integer model. The second picture zooms in on the first output pixels of conv1.
 
 ![Full system waveform](docs/waves/cnnOverview.svg)
 
@@ -123,22 +124,23 @@ Walks the 10 logits, keeping the best so far. The test also covers all-negative 
 
 ## Performance and speedup
 
-The timings below measure compute only, from the moment an image is in memory until the prediction is ready. Sending the image over UART is left out because it is the same for every option and would hide the difference. The FPGA and ARM numbers were measured on the Zybo over 200 test images, and the laptop numbers are the median of 25 passes over the same 200 images (batch size 1, on AC power); the cycle count of the FPGA engine also matches the GHDL simulation exactly (43,990 cycles per image).
+The timings below measure compute only, from the moment an image is in memory until the prediction is ready. Sending the image over UART is left out because it is the same for every option and would hide the difference. The FPGA and ARM numbers were measured on the Zybo over 200 test images, and the laptop numbers are the median of 25 passes over the same 200 images (batch size 1, on AC power); the first design's cycle count also matched the GHDL simulation exactly (43,990 cycles per image). The current 200 MHz design takes 31,127 cycles in simulation; its time is that count at the 200 MHz clock it closes timing at, and it has not been timed on the board yet.
 
 | Where the network runs | Clock | Cycles per image | Time per image | vs. ARM |
 |---|---|---:|---:|---:|
-| **FPGA engine (this project)** | 100 MHz | **44k** | **440 µs** | **3.1x faster** |
+| **FPGA engine, current design** | 200 MHz | **31k** | **156 µs** | **8.8x faster** |
+| FPGA engine, first design (measured on the board) | 100 MHz | 44k | 440 µs | 3.1x faster |
 | ARM Cortex-A9 on the same chip, C at `-O2` | 667 MHz | 910k | 1,364 µs | 1.0x |
 | Laptop Intel i7-12700H, PyTorch, 1 thread | up to 4.7 GHz | n/a | 79 µs | 17x faster |
 | Laptop Intel i7-12700H, PyTorch, 14 threads | up to 4.7 GHz | n/a | 73 µs | 19x faster |
 
 **What the numbers say**
 
-- The FPGA engine needs **21x fewer clock cycles** than the ARM core to classify a digit. It runs at a clock almost 7 times slower and still finishes 3.1 times sooner, because 16 multiply-accumulate lanes work in parallel every cycle and the weights sit in on-chip block RAM next to them.
+- The FPGA engine needs **29x fewer clock cycles** than the ARM core to classify a digit. It runs at a clock more than 3 times slower and still finishes 8.8 times sooner, because 16 multiply-accumulate lanes work in parallel every cycle and the weights sit in on-chip block RAM next to them.
 - The ARM core runs one multiply at a time and has to fetch every weight through its cache, which is where most of its 910k cycles go.
-- A desktop-class laptop CPU is still faster in raw time. It runs at a far higher clock, with wide vector units and a large cache, and draws tens of watts. The FPGA does the job in under half a millisecond on a board that draws a couple of watts.
+- A desktop-class laptop CPU is still faster in raw time. It runs at a far higher clock, with wide vector units and a large cache, and draws tens of watts. The FPGA does the job in about a sixth of a millisecond on a board that draws a couple of watts.
 
-**Where it goes next.** A redesigned version of the engine with a fixed network layout and deeper pipelining cuts an image to 31,127 cycles. That is 0.31 ms at 100 MHz and 0.17 ms at 187.5 MHz, about 8x faster than the ARM core.
+**How it got from 3.1x to 8.8x.** The first design took 43,990 cycles at 100 MHz. Fixing the network shape in hardware removed the run-time size calculations, and pipelining every memory access and the MAC array cut it to 31,127 cycles while letting the clock double to 200 MHz.
 
 ## Implementation
 
@@ -159,7 +161,7 @@ Full reports: [timing](docs/reports/timing.txt) and [utilization](docs/reports/u
 | `hdl/` | VHDL: `cnn` (AXI top level), `cnnEngine`, `LayerController`, `ConvLayer`, `PoolLayer`, `DenseLayer`, `MacArray`, `ArgMax`, `Ram`, `debounce`, `CnnPkg` |
 | `sim/` | Testbenches (`tbCnn`, `tbLayerController`, `tbPoolLayer`, `tbMacArray`, `tbArgMax`, `tbDebounce`), waveform configs, and the trace tools |
 | `constraints/` | Zybo Z7-10 pins (BTN0, LD0-LD3) |
-| `scripts/` | `createProject.tcl`, `build.tcl`, `createVitis.py`, `simulate.sh`, `runTestbenches.sh` |
+| `scripts/` | `createProject.tcl`, `build.tcl`, `createVitis.py`, `runOnBoard.tcl`, `simulate.sh`, `runTestbenches.sh` |
 | `sw/` | `main.c`, the ARM program (UART protocol, AXI writes, softmax) |
 | `python/` | Training and compression (`mnistCompress.py`), board link (`sendToBoard.py`), draw-a-digit demo (`drawToBoard.py`), and the exported weights and test vectors |
 | `docs/` | Waveforms, screenshots and reports |
@@ -193,10 +195,11 @@ python3 python/drawToBoard.py /dev/ttyUSB1                # draw your own digit
 | 0x04 | STATUS | bit 0 busy, bit 1 done, bits 7:4 digit, bit 8 button, bits 31:16 button presses |
 | 0x08 | MEM_ADDR | bits 27:24 memory select (0 image, 1 weights, 2 codebook, 3 bias, 4 descriptors), bits 19:0 address |
 | 0x0C | MEM_DATA | write a word; the address auto-increments |
-| 0x10 | NUM_LAYERS | number of layers |
+| 0x10 | NUM_LAYERS | ignored (the layer count is fixed in `CnnPkg.vhd`) |
 | 0x14 | LED_CTRL | bit 4 override, bits 3:0 value |
 | 0x18 | ID | reads `0x434E4E31` ("CNN1") |
 | 0x40-0x7C | LOGITS | 16 x int32 |
+
 
 <script type="module">
 import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';

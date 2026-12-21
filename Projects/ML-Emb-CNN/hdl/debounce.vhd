@@ -35,9 +35,9 @@ entity debounce is
     Port(
         
         clk : in std_logic;
-        input : in std_logic;
+        btnSignal : in std_logic;
         
-        output : out std_logic
+        cleanOut : out std_logic
         
     );
 end debounce;
@@ -54,7 +54,7 @@ begin
 process(clk)
 begin
     if rising_edge(clk) then
-        sync0 <= input;
+        sync0 <= btnSignal;
         sync1 <= sync0;
         
         if sync1 = level then
@@ -68,6 +68,6 @@ begin
     end if;
 end process;
 
-output <= level;
+cleanOut <= level;
 
 end Behavioral;

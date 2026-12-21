@@ -2,7 +2,7 @@
   "trace": "../work/layerController.trace",
   "output": "../../docs/waves/layerController.svg",
   "title": "LayerController: runs the network one layer at a time",
-  "subtitle": "Conv 28x28 -> Pool -> Conv 13x13 -> Pool -> Dense 400->10 -> ArgMax. Each layer: load descriptor, compute sizes (Setup1/2), start the layer block, wait for its done. Buffers A/B swap every layer.",
+  "subtitle": "Conv -> Pool -> Conv -> Pool -> Dense -> ArgMax. Each layer: LoadLayer, StartLayer, RunLayer until done, then Flush empties the pipeline. Buffers A/B swap every layer.",
   "start_ns": 30,
   "end_ns": 530,
   "width": 1400,
@@ -19,9 +19,9 @@
       "states": [
         "Idle",
         "LoadLayer",
-        "Setup1",
-        "Setup2",
+        "StartLayer",
         "RunLayer",
+        "Flush",
         "LayerDone",
         "RunArgMax",
         "Finished"

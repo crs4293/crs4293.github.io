@@ -51,13 +51,17 @@ type state is (Idle, Searching);
 signal currentState : state := Idle;
 
 signal index : unsigned(4 downto 0) := (others => '0');
+signal limit : unsigned(4 downto 0) := (others => '0');
 signal best : signed(31 downto 0) := (others => '0');
 signal predReg : unsigned(3 downto 0) := (others => '0');
+signal candidate : signed(31 downto 0) := (others => '0');
+signal candidateIndex : unsigned(3 downto 0) := (others => '0');
+signal candidateValid : std_logic := '0';
 
 begin
 
 pred <= predReg;
-done <= '1' when currentState = Searching and not (index < count and index < numLogits) else '0';
+done <= '1' when currentState = Searching and index >= limit and candidateValid = '0' else '0';
 
 process(clk)
 begin
@@ -65,24 +69,38 @@ begin
         if rst = '1' then
             currentState <= Idle;
             predReg <= (others => '0');
+            candidateValid <= '0';
         else
             case currentState is
                 when Idle =>
+                    candidateValid <= '0';
                     if start = '1' then
                         index <= to_unsigned(1, 5);
+                        if count < numLogits then
+                            limit <= count(4 downto 0);
+                        else
+                            limit <= to_unsigned(numLogits, 5);
+                        end if;
                         best <= logits(0);
                         predReg <= (others => '0');
                         currentState <= Searching;
                     end if;
                     
                 when Searching =>
-                    if index < count and index < numLogits then
-                        if logits(to_integer(index(3 downto 0))) > best then
-                            best <= logits(to_integer(index(3 downto 0)));
-                            predReg <= index(3 downto 0);
-                        end if;
+                    candidateValid <= '0';
+                    if index < limit then
+                        candidate <= logits(to_integer(index(3 downto 0)));
+                        candidateIndex <= index(3 downto 0);
+                        candidateValid <= '1';
                         index <= index + 1;
-                    else
+                    end if;
+                    
+                    if candidateValid = '1' and candidate > best then
+                        best <= candidate;
+                        predReg <= candidateIndex;
+                    end if;
+                    
+                    if index >= limit and candidateValid = '0' then
                         currentState <= Idle;
                     end if;
             end case;

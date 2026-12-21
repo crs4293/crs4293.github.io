@@ -2,9 +2,9 @@
   "trace": "../work/macArray.trace",
   "output": "../../docs/waves/macArray.svg",
   "title": "MacArray: 16 multiply-accumulate lanes in parallel",
-  "subtitle": "Load the biases, then feed 3 activations (2, 3, -1). Each lane looks up its 4-bit weight index in the codebook, multiplies, and adds. Lane 0 weight = -8, lane 15 weight = +7.",
+  "subtitle": "Load the biases, then feed 3 activations (2, 3, -1). Each lane looks up its 4-bit weight in the codebook, multiplies and adds, through a 7-stage pipeline. Lane 0 weight = -8, lane 15 = +7.",
   "start_ns": 20,
-  "end_ns": 105,
+  "end_ns": 150,
   "signals": [
     {
       "name": "tbmacarray.clk",
@@ -63,7 +63,7 @@
   ],
   "markers": [
     {
-      "t_ns": 85,
+      "t_ns": 135,
       "text": "lane 0 = 0 + 4 x -8 = -32, lane 15 = 1500 + 4 x 7 = 1528"
     }
   ]

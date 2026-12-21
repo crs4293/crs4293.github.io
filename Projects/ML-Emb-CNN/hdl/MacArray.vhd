@@ -52,42 +52,79 @@ end MacArray;
 
 architecture Behavioral of MacArray is
 
+signal addrValid : std_logic := '0';
+signal readValid : std_logic := '0';
+signal bufferValid : std_logic := '0';
 signal dataValid : std_logic := '0';
+signal operandValid : std_logic := '0';
+signal multiplyValid : std_logic := '0';
 signal productValid : std_logic := '0';
+signal actReg : signed(15 downto 0) := (others => '0');
+signal weightReg : LaneVector16 := (others => (others => '0'));
+signal multiplyReg : LaneVector32 := (others => (others => '0'));
 signal products : LaneVector32 := (others => (others => '0'));
 signal accReg : LaneVector32 := (others => (others => '0'));
+signal loadReg : std_logic := '0';
+signal pipeBusyReg : std_logic := '0';
+signal biasesReg : LaneVector32 := (others => (others => '0'));
 
 begin
 
 acc <= accReg;
-pipeBusy <= dataValid or productValid;
+pipeBusy <= pipeBusyReg;
 
 process(clk)
     variable nibble : integer;
 begin
     if rising_edge(clk) then
         if rst = '1' then
+            addrValid <= '0';
+            readValid <= '0';
+            bufferValid <= '0';
+            loadReg <= '0';
+            pipeBusyReg <= '0';
             dataValid <= '0';
+            operandValid <= '0';
+            multiplyValid <= '0';
             productValid <= '0';
         else
-            dataValid <= readIssued;
-            productValid <= dataValid;
-            
+            addrValid <= readIssued;
+            readValid <= addrValid;
+            bufferValid <= readValid;
+            dataValid <= bufferValid;
+            loadReg <= load;
+            pipeBusyReg <= readIssued or addrValid or readValid or bufferValid or dataValid or operandValid or multiplyValid;
+            biasesReg <= biases;
+            operandValid <= dataValid;
+            multiplyValid <= operandValid;
+            productValid <= multiplyValid;
+
             if dataValid = '1' then
+                actReg <= actReadData;
                 for lane in 0 to lanes-1 loop
                     nibble := to_integer(unsigned(weightReadData(4*lane+3 downto 4*lane)));
-                    products(lane) <= actReadData * codebook(nibble);
+                    weightReg(lane) <= codebook(nibble);
                 end loop;
             end if;
-            
+
+            if operandValid = '1' then
+                for lane in 0 to lanes-1 loop
+                    multiplyReg(lane) <= actReg * weightReg(lane);
+                end loop;
+            end if;
+
+            if multiplyValid = '1' then
+                products <= multiplyReg;
+            end if;
+
             if productValid = '1' then
                 for lane in 0 to lanes-1 loop
                     accReg(lane) <= accReg(lane) + products(lane);
                 end loop;
             end if;
             
-            if load = '1' then
-                accReg <= biases;
+            if loadReg = '1' then
+                accReg <= biasesReg;
             end if;
         end if;
     end if;

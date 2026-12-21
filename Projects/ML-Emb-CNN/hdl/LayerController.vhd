@@ -36,7 +36,6 @@ entity LayerController is
         clk : in std_logic;
         rst : in std_logic;
         start : in std_logic;
-        numLayers : in unsigned(3 downto 0);
         desc : in DescArray;
         codebook : in CodebookArray;
         
@@ -74,14 +73,13 @@ end LayerController;
 
 architecture Behavioral of LayerController is
 
-type state is (Idle, LoadLayer, Setup1, Setup2, RunLayer, LayerDone, RunArgMax, Finished);
+type state is (Idle, LoadLayer, StartLayer, RunLayer, Flush, LayerDone, RunArgMax, Finished);
 signal currentState : state := Idle;
 
 signal layer : unsigned(3 downto 0) := (others => '0');
 signal srcIsAReg : std_logic := '1';
 signal isLastReg : std_logic := '0';
 signal layerTypeReg : unsigned(1 downto 0) := (others => '0');
-signal inHeightReg : unsigned(15 downto 0) := (others => '0');
 signal inWidthReg : unsigned(15 downto 0) := (others => '0');
 signal inChannelsReg : unsigned(15 downto 0) := (others => '0');
 signal outChannelsReg : unsigned(15 downto 0) := (others => '0');
@@ -99,6 +97,7 @@ signal codebookReg : LaneVector16 := (others => (others => '0'));
 signal isConv : std_logic;
 signal isPool : std_logic;
 signal layerDoneIn : std_logic;
+signal layerDoneReg : std_logic := '0';
 
 function descField(descTable : DescArray; layerNum : unsigned(3 downto 0); field : integer)
     return unsigned is
@@ -128,9 +127,9 @@ srcIsA <= srcIsAReg;
 isConv <= '1' when layerTypeReg = to_unsigned(typeConv, 2) else '0';
 isPool <= '1' when layerTypeReg = to_unsigned(typePool, 2) else '0';
 
-convStart <= '1' when currentState = Setup2 and isConv = '1' else '0';
-poolStart <= '1' when currentState = Setup2 and isPool = '1' else '0';
-denseStart <= '1' when currentState = Setup2 and isConv = '0' and isPool = '0' else '0';
+convStart <= '1' when currentState = StartLayer and isConv = '1' else '0';
+poolStart <= '1' when currentState = StartLayer and isPool = '1' else '0';
+denseStart <= '1' when currentState = StartLayer and isConv = '0' and isPool = '0' else '0';
 argMaxStart <= '1' when currentState = LayerDone and isLastReg = '1' else '0';
 
 layerDoneIn <= convDone when isConv = '1' else poolDone when isPool = '1' else denseDone;
@@ -139,8 +138,11 @@ busy <= '0' when currentState = Idle or currentState = Finished else '1';
 done <= '1' when currentState = Finished else '0';
 
 process(clk)
+    variable index : integer range 0 to netLayers-1;
 begin
     if rising_edge(clk) then
+        layerDoneReg <= layerDoneIn;
+        
         if rst = '1' then
             currentState <= Idle;
         else
@@ -153,12 +155,16 @@ begin
                     end if;
                     
                 when LoadLayer =>
-                
-                    layerTypeReg <= descField(desc, layer, fieldType)(1 downto 0);
-                    inHeightReg <= descField(desc, layer, fieldInHeight)(15 downto 0);
-                    inWidthReg <= descField(desc, layer, fieldInWidth)(15 downto 0);
-                    inChannelsReg <= descField(desc, layer, fieldInChannels)(15 downto 0);
-                    outChannelsReg <= descField(desc, layer, fieldOutChannels)(15 downto 0);
+                    index := to_integer(layer);
+                    layerTypeReg <= to_unsigned(netType(index), 2);
+                    inWidthReg <= to_unsigned(netInWidth(index), 16);
+                    inChannelsReg <= to_unsigned(netInChannels(index), 16);
+                    outChannelsReg <= to_unsigned(netOutChannels(index), 16);
+                    inSizeReg <= to_unsigned(netInSize(index), 16);
+                    outHeightReg <= to_unsigned(netOutHeight(index), 16);
+                    outWidthReg <= to_unsigned(netOutWidth(index), 16);
+                    outSizeReg <= to_unsigned(netOutSize(index), 16);
+                    tapsReg <= to_unsigned(netTaps(index), 16);
                     shiftReg <= descField(desc, layer, fieldShift)(4 downto 0);
                     reluReg <= descField(desc, layer, fieldFlags)(0);
                     weightBaseReg <= descField(desc, layer, fieldWeightBase)(weightAddrWidth-1 downto 0);
@@ -168,40 +174,23 @@ begin
                         codebookReg(i) <= codebook(to_integer(layer) * 16 + i);
                     end loop;
                     
-                    if layer + 1 = numLayers then
+                    if layer = netLayers - 1 then
                         isLastReg <= '1';
                     else
                         isLastReg <= '0';
                     end if;
-                    currentState <= Setup1;
+                    currentState <= StartLayer;
                     
-                when Setup1 =>
-                    inSizeReg <= resize(inHeightReg * inWidthReg, 16);
-                    if layerTypeReg = to_unsigned(typeConv, 2) then
-                        outHeightReg <= inHeightReg - 2;
-                        outWidthReg <= inWidthReg - 2;
-                    elsif layerTypeReg = to_unsigned(typePool, 2) then
-                        outHeightReg <= shift_right(inHeightReg, 1);
-                        outWidthReg <= shift_right(inWidthReg, 1);
-                    else
-                        outHeightReg <= to_unsigned(1, 16);
-                        outWidthReg <= to_unsigned(1, 16);
-                    end if;
-                    currentState <= Setup2;
-                    
-                when Setup2 =>
-                    outSizeReg <= resize(outHeightReg * outWidthReg, 16);
-                    if layerTypeReg = to_unsigned(typeConv, 2) then
-                        tapsReg <= resize(inChannelsReg * to_unsigned(9, 16), 16);
-                    else
-                        tapsReg <= resize(inChannelsReg * inSizeReg, 16);
-                    end if;
+                when StartLayer =>
                     currentState <= RunLayer;
                     
                 when RunLayer =>
-                    if layerDoneIn = '1' then
-                        currentState <= LayerDone;
+                    if layerDoneReg = '1' then
+                        currentState <= Flush;
                     end if;
+                    
+                when Flush =>
+                    currentState <= LayerDone;
                     
                 when LayerDone =>
                     if isLastReg = '1' then

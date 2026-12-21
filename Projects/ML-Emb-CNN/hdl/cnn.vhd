@@ -82,6 +82,16 @@ signal weightLow : std_logic_vector(31 downto 0) := (others => '0');
 signal desc : DescArray := (others => (others => '0'));
 signal codebook : CodebookArray := (others => (others => '0'));
 
+signal writeValid : std_logic := '0';
+signal writeOffset : integer range 0 to 63 := 0;
+signal writeData : std_logic_vector(31 downto 0) := (others => '0');
+signal readPending : std_logic := '0';
+signal tableData : std_logic_vector(31 downto 0) := (others => '0');
+signal tableIndex : integer range 0 to 127 := 0;
+signal codebookWe : std_logic := '0';
+signal descWe : std_logic := '0';
+signal readOffset : integer range 0 to 63 := 0;
+
 signal hostAWe : std_logic := '0';
 signal hostWeightWe : std_logic := '0';
 signal hostBiasWe : std_logic := '0';
@@ -108,9 +118,9 @@ signal done : std_logic;
 signal logits : LogitArray;
 signal pred : unsigned(3 downto 0);
 
-signal aWe : std_logic;
-signal aWriteAddr : unsigned(actAddrWidth-1 downto 0);
-signal aWriteData : std_logic_vector(15 downto 0);
+signal aWe : std_logic := '0';
+signal aWriteAddr : unsigned(actAddrWidth-1 downto 0) := (others => '0');
+signal aWriteData : std_logic_vector(15 downto 0) := (others => '0');
 
 signal btnCount : unsigned(15 downto 0) := (others => '0');
 signal btnPrev : std_logic := '0';
@@ -131,7 +141,6 @@ s_axi_rvalid <= rValidReg;
 
 process(clk)
     variable regOffset : integer;
-    variable index : integer;
 begin
     if rising_edge(clk) then
         startPulse <= '0';
@@ -141,10 +150,14 @@ begin
         awReadyReg <= '0';
         wReadyReg <= '0';
         arReadyReg <= '0';
+        writeValid <= '0';
+        codebookWe <= '0';
+        descWe <= '0';
         
         if rst = '1' then
             bValidReg <= '0';
             rValidReg <= '0';
+            readPending <= '0';
             numLayers <= (others => '0');
             ledCtrl <= (others => '0');
         else
@@ -152,43 +165,47 @@ begin
                 awReadyReg <= '1';
                 wReadyReg <= '1';
                 bValidReg <= '1';
-                regOffset := to_integer(unsigned(s_axi_awaddr(7 downto 2)));
-                
-                case regOffset is
+                writeValid <= '1';
+                writeOffset <= to_integer(unsigned(s_axi_awaddr(7 downto 2)));
+                writeData <= s_axi_wdata;
+            end if;
+            
+            if writeValid = '1' then
+                case writeOffset is
                     when 0 =>
-                        startPulse <= s_axi_wdata(0);
+                        startPulse <= writeData(0);
                     when 2 =>
-                        memSelect <= unsigned(s_axi_wdata(27 downto 24));
-                        memAddr <= unsigned(s_axi_wdata(19 downto 0));
+                        memSelect <= unsigned(writeData(27 downto 24));
+                        memAddr <= unsigned(writeData(19 downto 0));
                     when 3 =>
                         hostAddr <= memAddr;
-                        hostData <= s_axi_wdata;
+                        hostData <= writeData;
+                        tableIndex <= to_integer(memAddr(6 downto 0));
+                        tableData <= writeData;
                         memAddr <= memAddr + 1;
                         case to_integer(memSelect) is
                             when 0 =>
                                 hostAWe <= '1';
                             when 1 =>
                                 if memAddr(0) = '0' then
-                                    weightLow <= s_axi_wdata;
+                                    weightLow <= writeData;
                                 else
-                                    hostWeightWord <= s_axi_wdata & weightLow;
+                                    hostWeightWord <= writeData & weightLow;
                                     hostWeightWe <= '1';
                                 end if;
                             when 2 =>
-                                index := to_integer(memAddr(6 downto 0));
-                                codebook(index) <= signed(s_axi_wdata(15 downto 0));
+                                codebookWe <= '1';
                             when 3 =>
                                 hostBiasWe <= '1';
                             when 4 =>
-                                index := to_integer(memAddr(6 downto 0));
-                                desc(index) <= unsigned(s_axi_wdata);
+                                descWe <= '1';
                             when others =>
                                 null;
                         end case;
                     when 4 =>
-                        numLayers <= unsigned(s_axi_wdata(3 downto 0));
+                        numLayers <= unsigned(writeData(3 downto 0));
                     when 5 =>
-                        ledCtrl <= s_axi_wdata(4 downto 0);
+                        ledCtrl <= writeData(4 downto 0);
                     when others =>
                         null;
                 end case;
@@ -198,10 +215,16 @@ begin
                 bValidReg <= '0';
             end if;
             
-            if s_axi_arvalid = '1' and rValidReg = '0' and arReadyReg = '0' then
+            if s_axi_arvalid = '1' and rValidReg = '0' and arReadyReg = '0' and readPending = '0' then
                 arReadyReg <= '1';
+                readPending <= '1';
+                readOffset <= to_integer(unsigned(s_axi_araddr(7 downto 2)));
+            end if;
+            
+            if readPending = '1' then
+                readPending <= '0';
                 rValidReg <= '1';
-                regOffset := to_integer(unsigned(s_axi_araddr(7 downto 2)));
+                regOffset := readOffset;
                 rDataReg <= (others => '0');
                 
                 case regOffset is
@@ -234,9 +257,32 @@ begin
     end if;
 end process;
 
-aWe <= engAWe when busy = '1' else hostAWe;
-aWriteAddr <= engAWriteAddr when busy = '1' else hostAddr(actAddrWidth-1 downto 0);
-aWriteData <= engAWriteData when busy = '1' else hostData(15 downto 0);
+process(clk)
+begin
+    if rising_edge(clk) then
+        if codebookWe = '1' then
+            codebook(tableIndex) <= signed(tableData(15 downto 0));
+        end if;
+        if descWe = '1' then
+            desc(tableIndex) <= unsigned(tableData);
+        end if;
+    end if;
+end process;
+
+process(clk)
+begin
+    if rising_edge(clk) then
+        if busy = '1' then
+            aWe <= engAWe;
+            aWriteAddr <= engAWriteAddr;
+            aWriteData <= engAWriteData;
+        else
+            aWe <= hostAWe;
+            aWriteAddr <= hostAddr(actAddrWidth-1 downto 0);
+            aWriteData <= hostData(15 downto 0);
+        end if;
+    end if;
+end process;
 
 RamA : entity work.Ram
 generic map(
@@ -303,7 +349,6 @@ port map(
     clk => clk,
     rst => rst,
     start => startPulse,
-    numLayers => numLayers,
     desc => desc,
     codebook => codebook,
     aReadAddr => engAReadAddr,

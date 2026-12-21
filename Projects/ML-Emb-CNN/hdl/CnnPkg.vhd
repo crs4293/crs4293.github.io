@@ -59,5 +59,17 @@ package CnnPkg is
     type LaneVector16 is array (0 to lanes-1) of signed(15 downto 0);
     type LaneVector32 is array (0 to lanes-1) of signed(31 downto 0);
     type LogitArray is array (0 to numLogits-1) of signed(31 downto 0);
+    
+    constant netLayers : integer := 5;
+    type LayerTable is array (0 to netLayers-1) of integer;
+    constant netType : LayerTable := (typeConv, typePool, typeConv, typePool, typeFc);
+    constant netInWidth : LayerTable := (28, 26, 13, 11, 5);
+    constant netInChannels : LayerTable := (1, 8, 8, 16, 16);
+    constant netOutChannels : LayerTable := (8, 8, 16, 16, 10);
+    constant netInSize : LayerTable := (784, 676, 169, 121, 25);
+    constant netOutHeight : LayerTable := (26, 13, 11, 5, 1);
+    constant netOutWidth : LayerTable := (26, 13, 11, 5, 1);
+    constant netOutSize : LayerTable := (676, 169, 121, 25, 1);
+    constant netTaps : LayerTable := (9, 0, 72, 0, 400);
 
 end package CnnPkg;

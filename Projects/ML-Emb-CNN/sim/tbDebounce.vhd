@@ -51,8 +51,8 @@ generic map(
 )
 port map(
     clk => clk,
-    input => button,
-    output => clean
+    btnSignal => button,
+    cleanOut => clean
 );
 
 counter : process(clk)

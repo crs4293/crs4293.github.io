@@ -74,8 +74,8 @@ generic map(
 )
 port map(
     clk => clk,
-    input => btn,
-    output => btnClean
+    btnSignal => btn,
+    cleanOut => btnClean
 );
 
 Cnn1 : entity work.cnn

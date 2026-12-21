@@ -2,9 +2,9 @@
   "trace": "../work/poolLayer.trace",
   "output": "../../docs/waves/poolLayer.svg",
   "title": "PoolLayer: 2x2 max pooling state machine",
-  "subtitle": "Channel 0 top-left window is 1, 5, 3, 4. The FSM reads the 4 taps (PoolRead), keeps the largest, and writes 5 to output 0 (PoolWrite). Then the next window gives 8.",
+  "subtitle": "One read per clock: the 4 taps of each 2x2 window stream through the read pipeline, the largest is kept, and an output is written every 4 clocks.",
   "start_ns": 25,
-  "end_ns": 225,
+  "end_ns": 260,
   "signals": [
     {
       "name": "tbpoollayer.clk",
@@ -22,9 +22,8 @@
       "kind": "state",
       "states": [
         "Idle",
-        "PoolStart",
         "PoolRead",
-        "PoolWrite"
+        "PoolDrain"
       ]
     },
     {
@@ -75,8 +74,16 @@
       "text": "wrote 5"
     },
     {
-      "t_ns": 215,
+      "t_ns": 165,
       "text": "wrote 8"
+    },
+    {
+      "t_ns": 205,
+      "text": "wrote -1"
+    },
+    {
+      "t_ns": 245,
+      "text": "wrote 12"
     }
   ]
 }

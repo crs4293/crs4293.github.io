@@ -37,7 +37,7 @@ signal clk : std_logic := '0';
 signal rst : std_logic := '1';
 signal start : std_logic := '0';
 signal actReadAddr : unsigned(15 downto 0);
-signal actReadData : signed(15 downto 0) := (others => '0');
+signal actReadData : signed(15 downto 0);
 signal actWe : std_logic;
 signal actWriteAddr : unsigned(15 downto 0);
 signal actWriteData : signed(15 downto 0);
@@ -58,6 +58,9 @@ constant inputMap : IntArray(0 to 31) := (
 );
 constant expectedMap : IntArray(0 to 7) := (5, 8, -1, 12, 60, 80, -4, -2);
 signal outputMap : IntArray(0 to 7) := (others => 0);
+
+type ReadPipeArray is array (0 to 3) of signed(15 downto 0);
+signal readPipe : ReadPipeArray := (others => (others => '0'));
 
 begin
 
@@ -81,12 +84,19 @@ port map(
     done => done
 );
 
+actReadData <= readPipe(3);
+
 memory : process(clk)
 begin
     if rising_edge(clk) then
         if to_integer(actReadAddr) < 32 then
-            actReadData <= to_signed(inputMap(to_integer(actReadAddr)), 16);
+            readPipe(0) <= to_signed(inputMap(to_integer(actReadAddr)), 16);
+        else
+            readPipe(0) <= (others => '0');
         end if;
+        for i in 1 to 3 loop
+            readPipe(i) <= readPipe(i-1);
+        end loop;
         if actWe = '1' then
             outputMap(to_integer(actWriteAddr)) <= to_integer(actWriteData);
         end if;

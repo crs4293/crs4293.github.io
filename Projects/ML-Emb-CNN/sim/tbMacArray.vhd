@@ -38,7 +38,7 @@ architecture Behavioral of tbMacArray is
 signal clk : std_logic := '0';
 signal rst : std_logic := '1';
 signal readIssued : std_logic := '0';
-signal actReadData : signed(15 downto 0) := (others => '0');
+signal actReadData : signed(15 downto 0);
 signal weightReadData : std_logic_vector(63 downto 0) := (others => '0');
 signal codebook : LaneVector16;
 signal load : std_logic := '0';
@@ -54,6 +54,8 @@ signal acc2 : signed(31 downto 0);
 signal acc15 : signed(31 downto 0);
 
 type ActArray is array (0 to 2) of integer;
+type ReadPipeArray is array (0 to 3) of signed(15 downto 0);
+signal readPipe : ReadPipeArray := (others => (others => '0'));
 constant activations : ActArray := (2, 3, -1);
 
 begin
@@ -89,10 +91,17 @@ memory : process(clk)
 begin
     if rising_edge(clk) then
         if readIssued = '1' then
-            actReadData <= to_signed(activations(tapIndex), 16);
+            readPipe(0) <= to_signed(activations(tapIndex), 16);
+        else
+            readPipe(0) <= (others => '0');
         end if;
+        for i in 1 to 3 loop
+            readPipe(i) <= readPipe(i-1);
+        end loop;
     end if;
 end process;
+
+actReadData <= readPipe(3);
 
 stimulus : process
     variable errors : integer := 0;

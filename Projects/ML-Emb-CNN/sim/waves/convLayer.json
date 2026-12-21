@@ -2,9 +2,9 @@
   "trace": "../work/cnn.trace",
   "output": "../../docs/waves/convLayer.svg",
   "title": "ConvLayer inside the full run: the first output positions of conv1",
-  "subtitle": "For each output pixel: LoadBias, then StartPosition/Multiply streams the 9 taps through the MAC array, WriteResults writes 8 channels, NextPosition moves on.",
+  "subtitle": "LoadBias once, then each output pixel is StartPosition + Multiply (9 taps through the MAC pipeline) + NextPosition: 20 clocks per pixel. Results are written while the next pixel computes.",
   "start_ns": 37850,
-  "end_ns": 38560,
+  "end_ns": 38720,
   "width": 1400,
   "signals": [
     {
@@ -21,8 +21,8 @@
         "LoadBias",
         "StartPosition",
         "Multiply",
-        "WriteResults",
-        "NextPosition"
+        "NextPosition",
+        "Finish"
       ]
     },
     {

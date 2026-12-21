@@ -2,9 +2,9 @@
   "trace": "../work/cnn.trace",
   "output": "../../docs/waves/cnnOverview.svg",
   "title": "Full system (tbCnn): one MNIST image through the whole accelerator",
-  "subtitle": "ARM-style AXI writes load weights and image 0 (a 7), then CTRL=1 starts the engine. 43,990 clocks later done rises and pred = 7. Every logit matches the Python model.",
+  "subtitle": "ARM-style AXI writes load weights and image 0 (a 7), then CTRL=1 starts the engine. 31,127 clocks later done rises and pred = 7. Every logit matches the Python model.",
   "start_ns": 35000,
-  "end_ns": 480000,
+  "end_ns": 352000,
   "width": 1400,
   "signals": [
     {
@@ -19,9 +19,9 @@
       "states": [
         "Idle",
         "LoadLayer",
-        "Setup1",
-        "Setup2",
+        "StartLayer",
         "RunLayer",
+        "Flush",
         "LayerDone",
         "RunArgMax",
         "Finished"
@@ -60,11 +60,11 @@
   ],
   "markers": [
     {
-      "t_ns": 37855,
+      "t_ns": 37875,
       "text": "start"
     },
     {
-      "t_ns": 477715,
+      "t_ns": 349095,
       "text": "done, digit 7"
     }
   ]

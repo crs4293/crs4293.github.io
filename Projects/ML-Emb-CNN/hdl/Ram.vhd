@@ -37,11 +37,12 @@ entity Ram is
     Port(
         
         clk : in std_logic;
+        
         we : in std_logic;
         writeAddr : in unsigned(addrWidth-1 downto 0);
         dataIn : in std_logic_vector(dataWidth-1 downto 0);
-        readAddr : in unsigned(addrWidth-1 downto 0);
         
+        readAddr : in unsigned(addrWidth-1 downto 0);
         dataOut : out std_logic_vector(dataWidth-1 downto 0)
         
     );
@@ -60,6 +61,7 @@ begin
 process(clk)
 begin
     if rising_edge(clk) then
+        
         if we = '1' and to_integer(writeAddr) < depth then
             mem(to_integer(writeAddr)) <= dataIn;
         end if;

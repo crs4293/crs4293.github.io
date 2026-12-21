@@ -75,11 +75,19 @@ end ConvLayer;
 
 architecture Behavioral of ConvLayer is
 
-type state is (Idle, LoadBias, StartPosition, Multiply, WriteResults, NextPosition);
+type state is (Idle, LoadBias, StartPosition, Multiply, NextPosition, Finish);
 signal currentState : state := Idle;
 
 signal groupFirst : unsigned(15 downto 0) := (others => '0');
 signal numLanes : unsigned(4 downto 0) := (others => '0');
+signal lastGroup : std_logic := '0';
+signal lastColumn : unsigned(15 downto 0) := (others => '0');
+signal lastRow : unsigned(15 downto 0) := (others => '0');
+signal atLastColumn : std_logic := '0';
+signal atLastRow : std_logic := '0';
+signal macLoadReg : std_logic := '0';
+signal issuing : std_logic := '0';
+signal lastTap : unsigned(15 downto 0) := (others => '0');
 signal groupWeightBase : unsigned(weightAddrWidth-1 downto 0) := (others => '0');
 signal groupOutBase : unsigned(15 downto 0) := (others => '0');
 signal tap : unsigned(15 downto 0) := (others => '0');
@@ -87,6 +95,10 @@ signal biasIndex : unsigned(4 downto 0) := (others => '0');
 signal biasReg : LaneVector32 := (others => (others => '0'));
 signal writeLane : unsigned(4 downto 0) := (others => '0');
 signal writePointer : unsigned(15 downto 0) := (others => '0');
+signal shadowAcc : LaneVector32 := (others => (others => '0'));
+signal writerBusy : std_logic := '0';
+signal writerFirst : unsigned(15 downto 0) := (others => '0');
+signal writerLanes : unsigned(4 downto 0) := (others => '0');
 
 signal readIssuedReg : std_logic := '0';
 signal readAddr : unsigned(15 downto 0) := (others => '0');
@@ -99,6 +111,18 @@ signal logitWeReg : std_logic := '0';
 signal logitIndexReg : unsigned(3 downto 0) := (others => '0');
 signal logitDataReg : signed(31 downto 0) := (others => '0');
 
+signal captureWrite : std_logic := '0';
+signal captureLogit : std_logic := '0';
+signal captureAddr : unsigned(15 downto 0) := (others => '0');
+signal captureIndex : unsigned(3 downto 0) := (others => '0');
+signal captureAcc : signed(31 downto 0) := (others => '0');
+signal shiftWrite : std_logic := '0';
+signal shiftLogit : std_logic := '0';
+signal shiftAddr : unsigned(15 downto 0) := (others => '0');
+signal shiftIndex : unsigned(3 downto 0) := (others => '0');
+signal shiftAcc : signed(31 downto 0) := (others => '0');
+signal shifted : signed(31 downto 0) := (others => '0');
+
 signal row : unsigned(15 downto 0) := (others => '0');
 signal column : unsigned(15 downto 0) := (others => '0');
 signal rowOffset : unsigned(15 downto 0) := (others => '0');
@@ -108,7 +132,7 @@ signal kernelColumn : unsigned(15 downto 0) := (others => '0');
 signal channelOffset : unsigned(15 downto 0) := (others => '0');
 signal kernelRowOffset : unsigned(15 downto 0) := (others => '0');
 
-function requantize(accIn : signed(31 downto 0); shiftBy : unsigned(4 downto 0); reluOn : std_logic)
+function reluShift(accIn : signed(31 downto 0); shiftBy : unsigned(4 downto 0); reluOn : std_logic)
     return signed is
     variable value : signed(31 downto 0);
 begin
@@ -116,7 +140,12 @@ begin
     if reluOn = '1' and value < 0 then
         value := (others => '0');
     end if;
-    value := shift_right(value, to_integer(shiftBy));
+    return shift_right(value, to_integer(shiftBy));
+end function;
+
+function saturate(value : signed(31 downto 0))
+    return signed is
+begin
     if value > 32767 then
         return to_signed(32767, 16);
     elsif value < -32768 then
@@ -131,7 +160,7 @@ actReadAddr <= readAddr;
 weightAddr <= weightAddrReg;
 biasAddr <= biasAddrReg;
 readIssued <= readIssuedReg;
-macLoad <= '1' when currentState = StartPosition else '0';
+macLoad <= macLoadReg;
 biases <= biasReg;
 actWe <= writeEnable;
 actWriteAddr <= writeAddr;
@@ -140,8 +169,7 @@ logitWe <= logitWeReg;
 logitIndex <= logitIndexReg;
 logitData <= logitDataReg;
 
-done <= '1' when currentState = NextPosition and column + 1 = outWidth and row + 1 = outHeight
-                 and groupFirst + lanes >= outChannels else '0';
+done <= '1' when currentState = Finish and writerBusy = '0' else '0';
 
 process(clk)
     variable laneIndex : unsigned(15 downto 0);
@@ -149,11 +177,59 @@ begin
     if rising_edge(clk) then
         writeEnable <= '0';
         logitWeReg <= '0';
+        macLoadReg <= '0';
+        captureWrite <= '0';
+        captureLogit <= '0';
         
         if rst = '1' then
             currentState <= Idle;
             readIssuedReg <= '0';
+            writerBusy <= '0';
+            shiftWrite <= '0';
+            shiftLogit <= '0';
         else
+            shiftWrite <= captureWrite;
+            shiftLogit <= captureLogit;
+            shiftAddr <= captureAddr;
+            shiftIndex <= captureIndex;
+            shiftAcc <= captureAcc;
+            shifted <= reluShift(captureAcc, shiftAmount, relu);
+            
+            if shiftWrite = '1' then
+                writeEnable <= '1';
+                writeAddr <= shiftAddr;
+                writeData <= saturate(shifted);
+            end if;
+            
+            if shiftLogit = '1' then
+                logitWeReg <= '1';
+                logitIndexReg <= shiftIndex;
+                logitDataReg <= shiftAcc;
+            end if;
+            
+            if writerBusy = '1' then
+                if writeLane < writerLanes then
+                    captureAcc <= shadowAcc(0);
+                    for i in 0 to lanes-2 loop
+                        shadowAcc(i) <= shadowAcc(i+1);
+                    end loop;
+                    captureAddr <= writePointer;
+                    laneIndex := writerFirst + writeLane;
+                    captureIndex <= laneIndex(3 downto 0);
+                    if isLast = '1' then
+                        if laneIndex < numLogits then
+                            captureLogit <= '1';
+                        end if;
+                    else
+                        captureWrite <= '1';
+                    end if;
+                    writePointer <= writePointer + outSize;
+                    writeLane <= writeLane + 1;
+                else
+                    writerBusy <= '0';
+                end if;
+            end if;
+            
             case currentState is
                 when Idle =>
                     readIssuedReg <= '0';
@@ -169,25 +245,45 @@ begin
                 when LoadBias =>
                     biasAddrReg <= biasAddrReg + 1;
                     biasIndex <= biasIndex + 1;
-                    if biasIndex >= 1 then
-                        biasReg(to_integer(biasIndex) - 1) <= signed(biasReadData);
+                    if biasIndex >= 2 then
+                        biasReg(to_integer(biasIndex) - 2) <= signed(biasReadData);
                     end if;
                     
-                    if biasIndex = lanes then
+                    if biasIndex = lanes + 1 then
+                        lastTap <= taps - 1;
+                        lastColumn <= outWidth - 1;
+                        lastRow <= outHeight - 1;
                         if outChannels - groupFirst >= lanes then
                             numLanes <= to_unsigned(lanes, 5);
                         else
                             numLanes <= resize(outChannels - groupFirst, 5);
                         end if;
+                        if outChannels - groupFirst <= lanes then
+                            lastGroup <= '1';
+                        else
+                            lastGroup <= '0';
+                        end if;
                         row <= (others => '0');
                         column <= (others => '0');
                         rowOffset <= (others => '0');
                         outRowOffset <= (others => '0');
+                        macLoadReg <= '1';
                         currentState <= StartPosition;
                     end if;
                     
                 when StartPosition =>
                     tap <= (others => '0');
+                    issuing <= '1';
+                    if column = lastColumn then
+                        atLastColumn <= '1';
+                    else
+                        atLastColumn <= '0';
+                    end if;
+                    if row = lastRow then
+                        atLastRow <= '1';
+                    else
+                        atLastRow <= '0';
+                    end if;
                     kernelRow <= (others => '0');
                     kernelColumn <= (others => '0');
                     channelOffset <= (others => '0');
@@ -195,7 +291,10 @@ begin
                     currentState <= Multiply;
                     
                 when Multiply =>
-                    if tap < taps then
+                    if issuing = '1' then
+                        if tap = lastTap then
+                            issuing <= '0';
+                        end if;
                         readAddr <= rowOffset + column + channelOffset + kernelRowOffset + kernelColumn;
                         weightAddrReg <= groupWeightBase + tap(weightAddrWidth-1 downto 0);
                         readIssuedReg <= '1';
@@ -216,39 +315,23 @@ begin
                         end if;
                     else
                         readIssuedReg <= '0';
-                        if readIssuedReg = '0' and pipeBusy = '0' then
+                        if readIssuedReg = '0' and pipeBusy = '0' and writerBusy = '0' then
+                            shadowAcc <= acc;
+                            writerBusy <= '1';
+                            writerFirst <= groupFirst;
+                            writerLanes <= numLanes;
                             writeLane <= (others => '0');
                             writePointer <= groupOutBase + outRowOffset + column;
-                            currentState <= WriteResults;
+                            currentState <= NextPosition;
                         end if;
-                    end if;
-                    
-                when WriteResults =>
-                    if writeLane < numLanes then
-                        if isLast = '1' then
-                            laneIndex := groupFirst + writeLane;
-                            if laneIndex < numLogits then
-                                logitWeReg <= '1';
-                                logitIndexReg <= laneIndex(3 downto 0);
-                                logitDataReg <= acc(to_integer(writeLane));
-                            end if;
-                        else
-                            writeEnable <= '1';
-                            writeAddr <= writePointer;
-                            writeData <= requantize(acc(to_integer(writeLane)), shiftAmount, relu);
-                        end if;
-                        writePointer <= writePointer + outSize;
-                        writeLane <= writeLane + 1;
-                    else
-                        currentState <= NextPosition;
                     end if;
                     
                 when NextPosition =>
-                    if column + 1 = outWidth then
+                    if atLastColumn = '1' then
                         column <= (others => '0');
-                        if row + 1 = outHeight then
-                            if groupFirst + lanes >= outChannels then
-                                currentState <= Idle;
+                        if atLastRow = '1' then
+                            if lastGroup = '1' then
+                                currentState <= Finish;
                             else
                                 groupFirst <= groupFirst + lanes;
                                 groupWeightBase <= groupWeightBase + taps(weightAddrWidth-1 downto 0);
@@ -261,11 +344,18 @@ begin
                             row <= row + 1;
                             rowOffset <= rowOffset + inWidth;
                             outRowOffset <= outRowOffset + outWidth;
+                            macLoadReg <= '1';
                             currentState <= StartPosition;
                         end if;
                     else
                         column <= column + 1;
+                        macLoadReg <= '1';
                         currentState <= StartPosition;
+                    end if;
+                    
+                when Finish =>
+                    if writerBusy = '0' then
+                        currentState <= Idle;
                     end if;
                     
             end case;

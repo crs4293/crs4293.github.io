@@ -35,8 +35,8 @@ entity cnnEngine is
         
         clk : in std_logic;
         rst : in std_logic;
+        
         start : in std_logic;
-        numLayers : in unsigned(3 downto 0);
         desc : in DescArray;
         codebook : in CodebookArray;
         
@@ -133,12 +133,25 @@ signal acc : LaneVector32;
 signal pipeBusy : std_logic;
 
 signal actReadAddr : unsigned(15 downto 0);
+signal weightReadAddrNext : unsigned(weightAddrWidth-1 downto 0);
 signal actReadData : signed(15 downto 0);
 signal actWe : std_logic;
 signal actWriteAddr : unsigned(15 downto 0);
 signal actWriteData : signed(15 downto 0);
 
 signal logitsReg : LogitArray := (others => (others => '0'));
+signal aReadDataReg : std_logic_vector(15 downto 0) := (others => '0');
+signal bReadDataReg : std_logic_vector(15 downto 0) := (others => '0');
+signal actReadDataReg : signed(15 downto 0) := (others => '0');
+signal weightBuffer : std_logic_vector(63 downto 0) := (others => '0');
+signal weightReadDataReg : std_logic_vector(63 downto 0) := (others => '0');
+signal biasReadDataReg : std_logic_vector(31 downto 0) := (others => '0');
+signal readAddrReg : unsigned(15 downto 0) := (others => '0');
+signal weightAddrReg : unsigned(weightAddrWidth-1 downto 0) := (others => '0');
+signal aWeReg : std_logic := '0';
+signal bWeReg : std_logic := '0';
+signal writeAddrReg : unsigned(15 downto 0) := (others => '0');
+signal writeDataReg : signed(15 downto 0) := (others => '0');
 
 begin
 
@@ -147,7 +160,6 @@ port map(
     clk => clk,
     rst => rst,
     start => start,
-    numLayers => numLayers,
     desc => desc,
     codebook => codebook,
     layerType => layerType,
@@ -198,7 +210,7 @@ port map(
     actReadAddr => convReadAddr,
     weightAddr => convWeightAddr,
     biasAddr => convBiasAddr,
-    biasReadData => biasReadData,
+    biasReadData => biasReadDataReg,
     readIssued => convReadIssued,
     macLoad => convMacLoad,
     biases => convBiases,
@@ -228,7 +240,7 @@ port map(
     actReadAddr => denseReadAddr,
     weightAddr => denseWeightAddr,
     biasAddr => denseBiasAddr,
-    biasReadData => biasReadData,
+    biasReadData => biasReadDataReg,
     readIssued => denseReadIssued,
     macLoad => denseMacLoad,
     biases => denseBiases,
@@ -274,7 +286,7 @@ port map(
     rst => rst,
     readIssued => macReadIssued,
     actReadData => actReadData,
-    weightReadData => weightReadData,
+    weightReadData => weightReadDataReg,
     codebook => layerCodebook,
     load => macLoad,
     biases => macBiases,
@@ -296,6 +308,29 @@ port map(
 process(clk)
 begin
     if rising_edge(clk) then
+        aReadDataReg <= aReadData;
+        bReadDataReg <= bReadData;
+        if srcIsA = '1' then
+            actReadDataReg <= signed(aReadDataReg);
+        else
+            actReadDataReg <= signed(bReadDataReg);
+        end if;
+        weightBuffer <= weightReadData;
+        weightReadDataReg <= weightBuffer;
+        biasReadDataReg <= biasReadData;
+        
+        readAddrReg <= actReadAddr;
+        weightAddrReg <= weightReadAddrNext;
+        writeAddrReg <= actWriteAddr;
+        writeDataReg <= actWriteData;
+        if srcIsA = '1' then
+            aWeReg <= '0';
+            bWeReg <= actWe;
+        else
+            aWeReg <= actWe;
+            bWeReg <= '0';
+        end if;
+        
         if convLogitWe = '1' then
             logitsReg(to_integer(convLogitIndex)) <= convLogitData;
         end if;
@@ -311,18 +346,19 @@ actReadAddr <= convReadAddr when isConv = '1' else poolReadAddr when isPool = '1
 actWe <= convWe or denseWe or poolWe;
 actWriteAddr <= convWriteAddr when isConv = '1' else poolWriteAddr when isPool = '1' else denseWriteAddr;
 actWriteData <= convWriteData when isConv = '1' else poolWriteData when isPool = '1' else denseWriteData;
-weightReadAddr <= convWeightAddr when isConv = '1' else denseWeightAddr;
+weightReadAddrNext <= convWeightAddr when isConv = '1' else denseWeightAddr;
+weightReadAddr <= weightAddrReg;
 biasReadAddr <= convBiasAddr when isConv = '1' else denseBiasAddr;
 
-actReadData <= signed(aReadData) when srcIsA = '1' else signed(bReadData);
+actReadData <= actReadDataReg;
 
-aReadAddr <= actReadAddr(actAddrWidth-1 downto 0);
-bReadAddr <= actReadAddr(actAddrWidth-1 downto 0);
-aWe <= actWe when srcIsA = '0' else '0';
-bWe <= actWe when srcIsA = '1' else '0';
-aWriteAddr <= actWriteAddr(actAddrWidth-1 downto 0);
-bWriteAddr <= actWriteAddr(actAddrWidth-1 downto 0);
-aWriteData <= std_logic_vector(actWriteData);
-bWriteData <= std_logic_vector(actWriteData);
+aReadAddr <= readAddrReg(actAddrWidth-1 downto 0);
+bReadAddr <= readAddrReg(actAddrWidth-1 downto 0);
+aWe <= aWeReg;
+bWe <= bWeReg;
+aWriteAddr <= writeAddrReg(actAddrWidth-1 downto 0);
+bWriteAddr <= writeAddrReg(actAddrWidth-1 downto 0);
+aWriteData <= std_logic_vector(writeDataReg);
+bWriteData <= std_logic_vector(writeDataReg);
 
 end Behavioral;

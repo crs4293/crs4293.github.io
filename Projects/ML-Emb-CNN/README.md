@@ -201,11 +201,11 @@ python3 python/drawToBoard.py /dev/ttyUSB1                # draw your own digit
 
 <script type="module">
 import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-document.querySelectorAll('div.language-mermaid').forEach(block => {
+document.querySelectorAll('code.language-mermaid').forEach(code => {
   const d = document.createElement('div');
   d.className = 'mermaid';
-  d.textContent = block.querySelector('code').textContent;
-  block.replaceWith(d);
+  d.textContent = code.textContent;
+  (code.closest('div.language-mermaid') || code.closest('pre')).replaceWith(d);
 });
 mermaid.initialize({ startOnLoad: false, theme: 'neutral' });
 mermaid.run();

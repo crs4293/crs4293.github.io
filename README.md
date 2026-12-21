@@ -29,7 +29,7 @@ Every project folder is self-contained. Start with its `README.md` to see the go
 
 | | Project | About | Subjects covered |
 |:--:|---------|-------|------------------|
-| <img src="Projects/ML-Emb-CNN/images/thumbnail.png" width="120" alt="CNN block design"> | **[Embedded Convolutional Nueral Network](Projects/ML-Emb-CNN)** | This project implements a convolutional nueral network through FPGA architecture. The CNN is trained on the MNIST dataset and uses FSMs, BRAM, DSPs, MACs, and other entities to implement its functioanlity. | `VHDL` `FPGA` `ML` |
+| <img src="Projects/ML-Emb-CNN/images/thumbnail.png" width="120" alt="CNN clip art"> | **[Embedded Convolutional Nueral Network](Projects/ML-Emb-CNN)** | This project implements a convolutional nueral network through FPGA architecture. The CNN is trained on the MNIST dataset and uses FSMs, BRAM, DSPs, MACs, and other entities to implement its functioanlity. | `VHDL` `FPGA` `ML` |
 | <img src="projects/project-two/assets/thumbnail.png" width="120" alt="image"> | **[ML Weather Forecasting](projects/ML-AusRain)** | This project aims to classify the weather conditions of the day given the environmental parameters. This is achieved through data preprocessing, feature engineering, and data imputation. | `Python` `Jupyter Notebooks` `ML`|
 | <img src="projects/project-three/assets/thumbnail.png" width="120" alt="image"> | **[Project Three](projects/project-three)** | One or two sentences on what this project does and why you built it. | `SQL` `Databases` `Reporting` |
 

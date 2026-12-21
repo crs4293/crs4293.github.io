@@ -1,5 +1,7 @@
 # MNIST CNN accelerator on a Zybo Z7-10
 
+![Handwritten digit goes into the FPGA CNN, which predicts 7](docs/images/cnnClipArt.png)
+
 *Also available as a standalone repository: [crs4293/MnistCnnFpga](https://github.com/crs4293/MnistCnnFpga)*
 
 A convolutional neural network that recognises handwritten digits, running in the programmable logic of a Xilinx Zynq-7010 (Digilent Zybo Z7-10). I trained, pruned and k-means-compressed the network in PyTorch, then built a VHDL engine that runs it with bit-exact integer arithmetic. The ARM core loads the weights and images over UART and prints the softmax probabilities, and the board's LEDs show the predicted digit.

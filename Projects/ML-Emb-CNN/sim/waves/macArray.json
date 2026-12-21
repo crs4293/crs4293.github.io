@@ -1,0 +1,70 @@
+{
+  "trace": "../work/macArray.trace",
+  "output": "../../docs/waves/macArray.svg",
+  "title": "MacArray: 16 multiply-accumulate lanes in parallel",
+  "subtitle": "Load the biases, then feed 3 activations (2, 3, -1). Each lane looks up its 4-bit weight index in the codebook, multiplies, and adds. Lane 0 weight = -8, lane 15 weight = +7.",
+  "start_ns": 20,
+  "end_ns": 105,
+  "signals": [
+    {
+      "name": "tbmacarray.clk",
+      "label": "clk",
+      "kind": "clock"
+    },
+    {
+      "name": "tbmacarray.load",
+      "label": "load (bias)",
+      "kind": "bit"
+    },
+    {
+      "name": "tbmacarray.readissued",
+      "label": "readIssued",
+      "kind": "bit"
+    },
+    {
+      "name": "tbmacarray.macarray1.datavalid",
+      "label": "dataValid",
+      "kind": "bit"
+    },
+    {
+      "name": "tbmacarray.actreaddata",
+      "label": "activation",
+      "kind": "bus",
+      "fmt": "s"
+    },
+    {
+      "name": "tbmacarray.macarray1.productvalid",
+      "label": "productValid",
+      "kind": "bit"
+    },
+    {
+      "name": "tbmacarray.acc0",
+      "label": "acc lane 0",
+      "kind": "bus",
+      "fmt": "s"
+    },
+    {
+      "name": "tbmacarray.acc1",
+      "label": "acc lane 1",
+      "kind": "bus",
+      "fmt": "s"
+    },
+    {
+      "name": "tbmacarray.acc15",
+      "label": "acc lane 15",
+      "kind": "bus",
+      "fmt": "s"
+    },
+    {
+      "name": "tbmacarray.pipebusy",
+      "label": "pipeBusy",
+      "kind": "bit"
+    }
+  ],
+  "markers": [
+    {
+      "t_ns": 85,
+      "text": "lane 0 = 0 + 4 x -8 = -32, lane 15 = 1500 + 4 x 7 = 1528"
+    }
+  ]
+}

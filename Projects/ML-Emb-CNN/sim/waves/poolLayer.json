@@ -1,0 +1,82 @@
+{
+  "trace": "../work/poolLayer.trace",
+  "output": "../../docs/waves/poolLayer.svg",
+  "title": "PoolLayer: 2x2 max pooling state machine",
+  "subtitle": "Channel 0 top-left window is 1, 5, 3, 4. The FSM reads the 4 taps (PoolRead), keeps the largest, and writes 5 to output 0 (PoolWrite). Then the next window gives 8.",
+  "start_ns": 25,
+  "end_ns": 225,
+  "signals": [
+    {
+      "name": "tbpoollayer.clk",
+      "label": "clk",
+      "kind": "clock"
+    },
+    {
+      "name": "tbpoollayer.start",
+      "label": "start",
+      "kind": "bit"
+    },
+    {
+      "name": "tbpoollayer.poollayer1.currentstate",
+      "label": "state",
+      "kind": "state",
+      "states": [
+        "Idle",
+        "PoolStart",
+        "PoolRead",
+        "PoolWrite"
+      ]
+    },
+    {
+      "name": "tbpoollayer.poollayer1.pooltap",
+      "label": "poolTap",
+      "kind": "bus",
+      "fmt": "u"
+    },
+    {
+      "name": "tbpoollayer.actreadaddr",
+      "label": "readAddr",
+      "kind": "bus",
+      "fmt": "u"
+    },
+    {
+      "name": "tbpoollayer.actreaddata",
+      "label": "readData",
+      "kind": "bus",
+      "fmt": "s"
+    },
+    {
+      "name": "tbpoollayer.poollayer1.largest",
+      "label": "largest",
+      "kind": "bus",
+      "fmt": "s"
+    },
+    {
+      "name": "tbpoollayer.actwe",
+      "label": "writeEnable",
+      "kind": "bit"
+    },
+    {
+      "name": "tbpoollayer.actwriteaddr",
+      "label": "writeAddr",
+      "kind": "bus",
+      "fmt": "u"
+    },
+    {
+      "name": "tbpoollayer.actwritedata",
+      "label": "writeData",
+      "kind": "bus",
+      "fmt": "s"
+    }
+  ],
+  "markers": [
+    {
+      "t_ns": 125,
+      "text": "wrote 5"
+    },
+    {
+      "t_ns": 215,
+      "text": "wrote 8"
+    }
+  ]
+}

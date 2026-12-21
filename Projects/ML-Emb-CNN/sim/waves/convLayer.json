@@ -1,0 +1,50 @@
+{
+  "trace": "../work/cnn.trace",
+  "output": "../../docs/waves/convLayer.svg",
+  "title": "ConvLayer inside the full run: the first output positions of conv1",
+  "subtitle": "For each output pixel: LoadBias, then StartPosition/Multiply streams the 9 taps through the MAC array, WriteResults writes 8 channels, NextPosition moves on.",
+  "start_ns": 37850,
+  "end_ns": 38560,
+  "width": 1400,
+  "signals": [
+    {
+      "name": "tbcnn.clk",
+      "label": "clk",
+      "kind": "clock"
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.convlayer1.currentstate",
+      "label": "conv state",
+      "kind": "state",
+      "states": [
+        "Idle",
+        "LoadBias",
+        "StartPosition",
+        "Multiply",
+        "WriteResults",
+        "NextPosition"
+      ]
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.macarray1.load",
+      "label": "mac load",
+      "kind": "bit"
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.macarray1.readissued",
+      "label": "readIssued",
+      "kind": "bit"
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.macarray1.pipebusy",
+      "label": "pipeBusy",
+      "kind": "bit"
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.actwe",
+      "label": "write enable",
+      "kind": "bit"
+    }
+  ],
+  "markers": []
+}

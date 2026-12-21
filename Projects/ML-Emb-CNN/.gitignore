@@ -1,0 +1,11 @@
+vivado/
+vitis/
+sim/work/
+.Xil/
+*.jou
+*.log
+*.str
+*.lic
+python/.deps/
+python/data/
+__pycache__/

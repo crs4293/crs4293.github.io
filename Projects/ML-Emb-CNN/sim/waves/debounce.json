@@ -1,0 +1,49 @@
+{
+  "trace": "../work/debounce.trace",
+  "output": "../../docs/waves/debounce.svg",
+  "title": "debounce: one clean press from a bouncing button",
+  "subtitle": "stableCycles = 6 for the test (2,000,000 = 20 ms on the board). The counter only reaches 6 once the synced input stops changing, then the output follows.",
+  "start_ns": 0,
+  "end_ns": 720,
+  "signals": [
+    {
+      "name": "tbdebounce.clk",
+      "label": "clk",
+      "kind": "clock"
+    },
+    {
+      "name": "tbdebounce.button",
+      "label": "button (raw)",
+      "kind": "bit"
+    },
+    {
+      "name": "tbdebounce.debounce1.sync1",
+      "label": "sync1",
+      "kind": "bit"
+    },
+    {
+      "name": "tbdebounce.debounce1.counter",
+      "label": "counter",
+      "kind": "bus",
+      "fmt": "u"
+    },
+    {
+      "name": "tbdebounce.clean",
+      "label": "output",
+      "kind": "bit"
+    },
+    {
+      "name": "tbdebounce.presses",
+      "label": "presses",
+      "kind": "bus",
+      "fmt": "u"
+    },
+    {
+      "name": "tbdebounce.releases",
+      "label": "releases",
+      "kind": "bus",
+      "fmt": "u"
+    }
+  ],
+  "markers": []
+}

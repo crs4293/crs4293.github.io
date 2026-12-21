@@ -1,0 +1,33 @@
+== 1. float baseline
+float accuracy 0.9849
+layer     weights  int16 bits  clustered bits
+conv1          72        1152            1152
+conv2        1152       18432           18432
+fc           4000       64000           64000
+total weights 5224; this net's largest feature map 5408 words (engine buffers sized for 21632)
+BRAM36: activation buffers 22 + weights needed 3 (engine reserves 16) = 38 of 60
+== 2. pruning
+prune step 1: acc 0.9863  zeros conv1=8%  conv2=20%  fc=27%
+prune step 2: acc 0.9866  zeros conv1=17%  conv2=40%  fc=53%
+prune step 3: acc 0.9804  zeros conv1=25%  conv2=60%  fc=80%
+== 3. k-means clustering
+right after clustering: acc 0.9797
+  conv1: 72 weights, 16 unique values, 25% zero
+  conv2: 1152 weights, 16 unique values, 60% zero
+  fc: 4000 weights, 16 unique values, 80% zero
+after centroid fine-tune: acc 0.9806
+layer     weights  int16 bits  clustered bits
+conv1          72        1152             544
+conv2        1152       18432            4864
+fc           4000       64000           16256
+total weights 5224; this net's largest feature map 5408 words (engine buffers sized for 21632)
+BRAM36: activation buffers 22 + weights needed 1 (engine reserves 16) = 38 of 60
+== 4. fixed point (bit-exact hardware model)
+  conv1: fw=10 fa_in=8 shift=7 fa_out=11 peak|acc|=1126799 codebook range -987..1165
+  conv2: fw=11 fa_in=11 shift=12 fa_out=10 peak|acc|=72821272 codebook range -2024..1652
+  fc: fw=11 fa_in=10 shift=0 fa_out=10 peak|acc|=70345851 codebook range -1321..864
+integer (hardware) accuracy 0.9806
+largest value anywhere on the test set: 76948337 (int32 limit 2147483647)
+== 5. exported weights.bin (2930 bytes), hw_weights.bin (4492 bytes) and test vectors to out/
+
+SUMMARY  float 98.49% | pruned 98.04% | clustered 98.06% | integer hardware 98.06%

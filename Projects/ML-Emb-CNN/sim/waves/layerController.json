@@ -1,0 +1,96 @@
+{
+  "trace": "../work/layerController.trace",
+  "output": "../../docs/waves/layerController.svg",
+  "title": "LayerController: runs the network one layer at a time",
+  "subtitle": "Conv 28x28 -> Pool -> Conv 13x13 -> Pool -> Dense 400->10 -> ArgMax. Each layer: load descriptor, compute sizes (Setup1/2), start the layer block, wait for its done. Buffers A/B swap every layer.",
+  "start_ns": 30,
+  "end_ns": 530,
+  "width": 1400,
+  "signals": [
+    {
+      "name": "tblayercontroller.start",
+      "label": "start",
+      "kind": "bit"
+    },
+    {
+      "name": "tblayercontroller.layercontroller1.currentstate",
+      "label": "state",
+      "kind": "state",
+      "states": [
+        "Idle",
+        "LoadLayer",
+        "Setup1",
+        "Setup2",
+        "RunLayer",
+        "LayerDone",
+        "RunArgMax",
+        "Finished"
+      ]
+    },
+    {
+      "name": "tblayercontroller.layercontroller1.layer",
+      "label": "layer",
+      "kind": "bus",
+      "fmt": "u"
+    },
+    {
+      "name": "tblayercontroller.layertype",
+      "label": "layerType",
+      "kind": "state",
+      "states": [
+        "-",
+        "Conv",
+        "Pool",
+        "Dense"
+      ],
+      "legend": false
+    },
+    {
+      "name": "tblayercontroller.outheight",
+      "label": "outHeight",
+      "kind": "bus",
+      "fmt": "u"
+    },
+    {
+      "name": "tblayercontroller.srcisa",
+      "label": "srcIsA",
+      "kind": "bit"
+    },
+    {
+      "name": "tblayercontroller.convstart",
+      "label": "convStart",
+      "kind": "bit"
+    },
+    {
+      "name": "tblayercontroller.poolstart",
+      "label": "poolStart",
+      "kind": "bit"
+    },
+    {
+      "name": "tblayercontroller.densestart",
+      "label": "denseStart",
+      "kind": "bit"
+    },
+    {
+      "name": "tblayercontroller.layercontroller1.layerdonein",
+      "label": "layer done",
+      "kind": "bit"
+    },
+    {
+      "name": "tblayercontroller.argmaxstart",
+      "label": "argMaxStart",
+      "kind": "bit"
+    },
+    {
+      "name": "tblayercontroller.busy",
+      "label": "busy",
+      "kind": "bit"
+    },
+    {
+      "name": "tblayercontroller.done",
+      "label": "done",
+      "kind": "bit"
+    }
+  ],
+  "markers": []
+}

@@ -1,0 +1,71 @@
+{
+  "trace": "../work/cnn.trace",
+  "output": "../../docs/waves/cnnOverview.svg",
+  "title": "Full system (tbCnn): one MNIST image through the whole accelerator",
+  "subtitle": "ARM-style AXI writes load weights and image 0 (a 7), then CTRL=1 starts the engine. 43,990 clocks later done rises and pred = 7. Every logit matches the Python model.",
+  "start_ns": 35000,
+  "end_ns": 480000,
+  "width": 1400,
+  "signals": [
+    {
+      "name": "tbcnn.cnn1.startpulse",
+      "label": "start",
+      "kind": "bit"
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.layercontroller1.currentstate",
+      "label": "controller",
+      "kind": "state",
+      "states": [
+        "Idle",
+        "LoadLayer",
+        "Setup1",
+        "Setup2",
+        "RunLayer",
+        "LayerDone",
+        "RunArgMax",
+        "Finished"
+      ]
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.layercontroller1.layer",
+      "label": "layer",
+      "kind": "state",
+      "fmt": "u",
+      "legend": false,
+      "states": [
+        "conv1 28x28 -> 26x26x8",
+        "pool1 -> 13x13x8",
+        "conv2 -> 11x11x16",
+        "pool2 5x5",
+        "dense"
+      ]
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.busy",
+      "label": "busy",
+      "kind": "bit"
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.done",
+      "label": "done",
+      "kind": "bit"
+    },
+    {
+      "name": "tbcnn.cnn1.cnnengine1.pred",
+      "label": "pred",
+      "kind": "bus",
+      "fmt": "u"
+    }
+  ],
+  "markers": [
+    {
+      "t_ns": 37855,
+      "text": "start"
+    },
+    {
+      "t_ns": 477715,
+      "text": "done, digit 7"
+    }
+  ]
+}

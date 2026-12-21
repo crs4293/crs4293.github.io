@@ -1,0 +1,17 @@
+{
+  "trace": "../work/argMax.trace",
+  "output": "../../docs/waves/argMax.svg",
+  "title": "ArgMax: finds the predicted digit",
+  "subtitle": "Test 1: logits 10, 20, ... 900 at index 8 ... 100. ArgMax walks index 1 to 9 keeping the best so far, then says done with pred = 8.",
+  "start_ns": 40, "end_ns": 175,
+  "signals": [
+    {"name": "tbargmax.clk", "label": "clk", "kind": "clock"},
+    {"name": "tbargmax.start", "label": "start", "kind": "bit"},
+    {"name": "tbargmax.argmax1.currentstate", "label": "state", "kind": "state", "states": ["Idle", "Searching"]},
+    {"name": "tbargmax.argmax1.index", "label": "index", "kind": "bus", "fmt": "u"},
+    {"name": "tbargmax.argmax1.best", "label": "best so far", "kind": "bus", "fmt": "s"},
+    {"name": "tbargmax.argmax1.predreg", "label": "pred", "kind": "bus", "fmt": "u"},
+    {"name": "tbargmax.done", "label": "done", "kind": "bit"}
+  ],
+  "markers": [{"t_ns": 145, "text": "done: digit 8 found"}]
+}

@@ -17,6 +17,17 @@ A convolutional neural network that recognises handwritten digits, running in th
 
 ![Vivado block design](docs/screenshots/blockDesign.png)
 
+## Demo
+
+I draw a digit on the laptop, it is sent to the board over UART, and the FPGA classifies it. The laptop window shows the probabilities and the four LEDs on the Zybo show the predicted digit in binary.
+
+<table>
+<tr>
+<td width="50%"><video src="docs/demo.mp4" controls muted playsinline width="100%"></video><br><a href="docs/demo.mp4">Watch the demo video (MP4, 49 s)</a></td>
+<td width="50%"><img src="docs/images/ledBinary.png" alt="The four LEDs show the predicted digit in binary: LD3 is worth 8, LD2 4, LD1 2 and LD0 1"></td>
+</tr>
+</table>
+
 ## How it works
 
 ```mermaid

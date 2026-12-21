@@ -198,3 +198,15 @@ python3 python/drawToBoard.py /dev/ttyUSB1                # draw your own digit
 | 0x14 | LED_CTRL | bit 4 override, bits 3:0 value |
 | 0x18 | ID | reads `0x434E4E31` ("CNN1") |
 | 0x40-0x7C | LOGITS | 16 x int32 |
+
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+document.querySelectorAll('div.language-mermaid').forEach(block => {
+  const d = document.createElement('div');
+  d.className = 'mermaid';
+  d.textContent = block.querySelector('code').textContent;
+  block.replaceWith(d);
+});
+mermaid.initialize({ startOnLoad: false, theme: 'neutral' });
+mermaid.run();
+</script>

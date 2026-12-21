@@ -1,12 +1,3 @@
-"""
-Draw a digit with the mouse and have the Zybo predict it.
-
-    PYTHONPATH=.deps python3 drawToBoard.py /dev/ttyUSB1
-
-Board must already have weights loaded and be in image mode (BTN0).
-Mouse: left = draw, right = erase.  Keys: Enter/Space = predict, C = clear, Esc = quit.
-Auto-predicts when you release the mouse.
-"""
 import argparse
 import time
 
@@ -14,16 +5,15 @@ import numpy as np
 import pygame
 import serial
 
-from sendToBoard import send_image
+from sendToBoard import sendImage
 
-GRID = 280           # drawing area (10x the 28x28 MNIST size)
+GRID = 280
 PANEL = 220
 BRUSH = 11
 
 
-def to_mnist(surface):
-    """Canvas -> 28x28 uint8 the way MNIST was built: fit in 20x20 box, center by mass."""
-    a = pygame.surfarray.array3d(surface)[:, :, 0].T.astype(np.float32)  # (H, W), white digit on black
+def toMnist(surface):
+    a = pygame.surfarray.array3d(surface)[:, :, 0].T.astype(np.float32)
     ys, xs = np.nonzero(a > 30)
     if len(xs) == 0:
         return None
@@ -37,7 +27,6 @@ def to_mnist(surface):
     img = np.zeros((28, 28), np.float32)
     top, left = (28 - nh) // 2, (28 - nw) // 2
     img[top:top + nh, left:left + nw] = small
-    # shift so center of mass is at (14, 14)
     m = img.sum()
     cy, cx = (np.arange(28) @ img.sum(1)) / m, (np.arange(28) @ img.sum(0)) / m
     img = np.roll(img, (int(round(14 - cy)), int(round(14 - cx))), axis=(0, 1))
@@ -58,21 +47,21 @@ def main():
     screen = pygame.display.set_mode((GRID + PANEL, GRID))
     pygame.display.set_caption("Zybo MNIST - draw a digit")
     canvas = pygame.Surface((GRID, GRID))
-    font_big, font = pygame.font.SysFont(None, 120), pygame.font.SysFont(None, 26)
+    fontBig, font = pygame.font.SysFont(None, 120), pygame.font.SysFont(None, 26)
     pred, probs, img, status = None, None, None, "draw a digit"
     last = None
 
     def predict():
         nonlocal pred, probs, img, status
-        img = to_mnist(canvas)
+        img = toMnist(canvas)
         if img is None:
             return
         status = "asking board..."
         draw()
         t = time.time()
         try:
-            pred, probs = send_image(ser, img)
-        except SystemExit:          # sendToBoard exits on timeout; keep the window open instead
+            pred, probs = sendImage(ser, img)
+        except SystemExit:
             pred, probs = None, None
             status = "no answer - press BTN0?"
             ser.reset_input_buffer()
@@ -87,11 +76,11 @@ def main():
         screen.fill((30, 30, 30))
         screen.blit(canvas, (0, 0))
         x0 = GRID + 15
-        if img is not None:  # what the board actually sees
+        if img is not None:
             prev = pygame.surfarray.make_surface(np.stack([img.T] * 3, -1))
             screen.blit(pygame.transform.scale(prev, (56, 56)), (GRID + PANEL - 71, 15))
         if pred is not None:
-            screen.blit(font_big.render(str(pred), True, (120, 220, 120)), (x0, 5))
+            screen.blit(fontBig.render(str(pred), True, (120, 220, 120)), (x0, 5))
         if probs:
             for i, k in enumerate(sorted(probs, key=probs.get, reverse=True)[:5]):
                 y = 100 + i * 24

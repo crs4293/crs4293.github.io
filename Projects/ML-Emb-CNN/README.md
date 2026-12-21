@@ -112,6 +112,24 @@ Walks the 10 logits, keeping the best so far. The test also covers all-negative 
 
 ![ConvLayer waveform](docs/waves/convLayer.svg)
 
+## Performance and speedup
+
+The timings below measure compute only, from the moment an image is in memory until the prediction is ready. Sending the image over UART is left out because it is the same for every option and would hide the difference. The FPGA and ARM numbers were measured on the Zybo over 200 test images; the cycle count of the FPGA engine also matches the GHDL simulation exactly (43,990 cycles per image).
+
+| Where the network runs | Clock | Cycles per image | Time per image | vs. ARM |
+|---|---|---:|---:|---:|
+| **FPGA engine (this project)** | 100 MHz | **44k** | **440 µs** | **3.1x faster** |
+| ARM Cortex-A9 on the same chip, C at `-O2` | 667 MHz | 910k | 1,364 µs | 1.0x |
+| Laptop Intel i7-12700H, PyTorch, 1 thread | up to 4.7 GHz | n/a | 75 µs | 18x faster |
+
+**What the numbers say**
+
+- The FPGA engine needs **21x fewer clock cycles** than the ARM core to classify a digit. It runs at a clock almost 7 times slower and still finishes 3.1 times sooner, because 16 multiply-accumulate lanes work in parallel every cycle and the weights sit in on-chip block RAM next to them.
+- The ARM core runs one multiply at a time and has to fetch every weight through its cache, which is where most of its 910k cycles go.
+- A desktop-class laptop CPU is still faster in raw time. It runs at a far higher clock, with wide vector units and a large cache, and draws tens of watts. The FPGA does the job in under half a millisecond on a board that draws a couple of watts.
+
+**Where it goes next.** A redesigned version of the engine with a fixed network layout and deeper pipelining cuts an image to 31,127 cycles. That is 0.31 ms at 100 MHz and 0.17 ms at 187.5 MHz, about 8x faster than the ARM core.
+
 ## Implementation
 
 | Elaborated design | Synthesized netlist |

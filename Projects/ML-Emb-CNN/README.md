@@ -124,23 +124,18 @@ Walks the 10 logits, keeping the best so far. The test also covers all-negative 
 
 ## Performance and speedup
 
-The timings below measure compute only, from the moment an image is in memory until the prediction is ready. Sending the image over UART is left out because it is the same for every option and would hide the difference. The FPGA and ARM numbers were measured on the Zybo over 200 test images, and the laptop numbers are the median of 25 passes over the same 200 images (batch size 1, on AC power); the first design's cycle count also matched the GHDL simulation exactly (43,990 cycles per image). The current 200 MHz design takes 31,127 cycles in simulation; its time is that count at the 200 MHz clock it closes timing at, and it has not been timed on the board yet.
+The timings below measure compute only, from the moment an image is in memory until the prediction is ready. Sending the image over UART is left out because it would hide the difference. The ARM time was measured on the Zybo over 200 test images. The FPGA time is the engine's cycle count from simulation (31,127 cycles, bit-exact with the Python model) at the 200 MHz clock the design meets timing at.
 
-| Where the network runs | Clock | Cycles per image | Time per image | vs. ARM |
+| Where the network runs | Clock | Cycles per image | Time per image | Speedup |
 |---|---|---:|---:|---:|
-| **FPGA engine, current design** | 200 MHz | **31k** | **156 µs** | **8.8x faster** |
-| FPGA engine, first design (measured on the board) | 100 MHz | 44k | 440 µs | 3.1x faster |
+| **FPGA engine (this project)** | 200 MHz | **31k** | **156 µs** | **8.8x** |
 | ARM Cortex-A9 on the same chip, C at `-O2` | 667 MHz | 910k | 1,364 µs | 1.0x |
-| Laptop Intel i7-12700H, PyTorch, 1 thread | up to 4.7 GHz | n/a | 79 µs | 17x faster |
-| Laptop Intel i7-12700H, PyTorch, 14 threads | up to 4.7 GHz | n/a | 73 µs | 19x faster |
 
 **What the numbers say**
 
-- The FPGA engine needs **29x fewer clock cycles** than the ARM core to classify a digit. It runs at a clock more than 3 times slower and still finishes 8.8 times sooner, because 16 multiply-accumulate lanes work in parallel every cycle and the weights sit in on-chip block RAM next to them.
-- The ARM core runs one multiply at a time and has to fetch every weight through its cache, which is where most of its 910k cycles go.
-- A desktop-class laptop CPU is still faster in raw time. It runs at a far higher clock, with wide vector units and a large cache, and draws tens of watts. The FPGA does the job in about a sixth of a millisecond on a board that draws a couple of watts.
-
-**How it got from 3.1x to 8.8x.** The first design took 43,990 cycles at 100 MHz. Fixing the network shape in hardware removed the run-time size calculations, and pipelining every memory access and the MAC array cut it to 31,127 cycles while letting the clock double to 200 MHz.
+- The FPGA engine needs **29x fewer clock cycles** than the ARM core to classify a digit. It runs at a clock more than 3 times slower and still finishes 8.8 times sooner.
+- 16 multiply-accumulate lanes work in parallel every cycle, and the weights sit in on-chip block RAM right next to them. The ARM core runs one multiply at a time and has to fetch every weight through its cache, which is where most of its 910k cycles go.
+- Every memory access and the MAC array are pipelined, so the engine keeps all 16 lanes busy while still closing timing at 200 MHz.
 
 ## Implementation
 

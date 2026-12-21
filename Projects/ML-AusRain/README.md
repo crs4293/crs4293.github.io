@@ -1,5 +1,7 @@
 # 🌦️ Will it rain tomorrow? Missing-Data Analysis & Rain Prediction on Australian Weather Data
 
+![Weather station data is cleaned and used to train a model that predicts rain tomorrow](images/header.png)
+
 An end-to-end machine learning project on the *Rain in Australia* dataset: **145,460 daily observations from 49 weather stations (2007 to mid-2017)**. Real-world sensor data has large, uneven gaps, so this project first diagnoses *where and when* data is missing, then cleans it, then builds and honestly evaluates models that predict whether it will rain the next day.
 
 ![Missing values per column](images/00_missing_by_column_raw.png)

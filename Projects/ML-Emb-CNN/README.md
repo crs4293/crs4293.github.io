@@ -123,13 +123,14 @@ Walks the 10 logits, keeping the best so far. The test also covers all-negative 
 
 ## Performance and speedup
 
-The timings below measure compute only, from the moment an image is in memory until the prediction is ready. Sending the image over UART is left out because it is the same for every option and would hide the difference. The FPGA and ARM numbers were measured on the Zybo over 200 test images; the cycle count of the FPGA engine also matches the GHDL simulation exactly (43,990 cycles per image).
+The timings below measure compute only, from the moment an image is in memory until the prediction is ready. Sending the image over UART is left out because it is the same for every option and would hide the difference. The FPGA and ARM numbers were measured on the Zybo over 200 test images, and the laptop numbers are the median of 25 passes over the same 200 images (batch size 1, on AC power); the cycle count of the FPGA engine also matches the GHDL simulation exactly (43,990 cycles per image).
 
 | Where the network runs | Clock | Cycles per image | Time per image | vs. ARM |
 |---|---|---:|---:|---:|
 | **FPGA engine (this project)** | 100 MHz | **44k** | **440 µs** | **3.1x faster** |
 | ARM Cortex-A9 on the same chip, C at `-O2` | 667 MHz | 910k | 1,364 µs | 1.0x |
-| Laptop Intel i7-12700H, PyTorch, 1 thread | up to 4.7 GHz | n/a | 75 µs | 18x faster |
+| Laptop Intel i7-12700H, PyTorch, 1 thread | up to 4.7 GHz | n/a | 79 µs | 17x faster |
+| Laptop Intel i7-12700H, PyTorch, 14 threads | up to 4.7 GHz | n/a | 73 µs | 19x faster |
 
 **What the numbers say**
 
